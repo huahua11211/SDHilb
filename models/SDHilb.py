@@ -27,7 +27,7 @@ class MultiScaleHilbert(nn.Module):
         for i in range(-half, half+1):
             if i != 0:
                 kernel[i+half] = 1.0 / (np.pi * i)
-        kernel = kernel * torch.hann_window(ks)
+        kernel = kernel * torch.hann_window(ks, periodic=False)
         
         conv = nn.Conv1d(
             self.channels, self.channels,
@@ -50,7 +50,10 @@ class MultiScaleHilbert(nn.Module):
         
         x_perm = x_norm.permute(0, 2, 1)  # [B, C, L]
         
-        weights = F.gumbel_softmax(self.kernel_weights, tau=0.3, dim=-1)  # [C, K]
+        if self.training:
+            weights = F.gumbel_softmax(self.kernel_weights, tau=0.3, dim=-1)  # [C, K]
+        else:
+            weights = F.softmax(self.kernel_weights / 0.3, dim=-1)
         
         conv_outputs = []
         for conv in self.conv_layers:
